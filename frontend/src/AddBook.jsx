@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { getAllPages } from "./api";
+import EditionFields, { editionPayload } from "./EditionFields";
 
 function AddBook() {
   const [title, setTitle] = useState("");
+  const [edition, setEdition] = useState({ work: "", edition_name: "", source_url: "", cover_credit: "", isbn: "", language: "English", publication_year: "" });
   const [author, setAuthor] = useState("");
   const [coverImage, setCoverImage] = useState(null);
   const [pdfFile, setPdfFile] = useState(null);
+  const [publicDomain, setPublicDomain] = useState(false);
   const [authors, setAuthors] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategories, setSelectedCategories] = useState([]);
@@ -38,6 +41,8 @@ function AddBook() {
     const formData = new FormData();
     formData.append("title", title);
     formData.append("author", author);
+    formData.append("public_domain", String(publicDomain));
+    Object.entries(editionPayload(edition)).forEach(([key, value]) => formData.append(key, value ?? ""));
     if (coverImage) formData.append("cover_image", coverImage);
     if (pdfFile) formData.append("pdf_file", pdfFile);
     selectedCategories.forEach((categoryId) => formData.append("categories", categoryId));
@@ -45,8 +50,9 @@ function AddBook() {
     try {
       await api.post("/books/", formData);
       navigate("/books");
-    } catch {
-      setError("Failed to add book. Check all fields and try again.");
+    } catch (err) {
+      const errors = Object.values(err.response?.data || {}).flat().join(" ");
+      setError(errors || "Failed to add book. Check all fields and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -57,12 +63,17 @@ function AddBook() {
       <h2>Add Book</h2>
       {error && <p className="form-message error">{error}</p>}
       <input type="text" placeholder="Title" value={title} onChange={(event) => setTitle(event.target.value)} required />
-      <select value={author} onChange={(event) => setAuthor(event.target.value)} required aria-label="Author">
+      <select value={author} onChange={(event) => { setAuthor(event.target.value); setEdition({ ...edition, work: "" }); }} required aria-label="Author">
         <option value="">Select an author</option>
         {authors.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
       <label>Cover image <input type="file" accept="image/*" onChange={(event) => setCoverImage(event.target.files[0])} /></label>
       <label>PDF file <input type="file" accept="application/pdf" onChange={(event) => setPdfFile(event.target.files[0])} /></label>
+      <label>
+        <input type="checkbox" checked={publicDomain} onChange={(event) => setPublicDomain(event.target.checked)} />
+        Public-domain files (available to everyone)
+      </label>
+      <EditionFields author={author} edition={edition} setEdition={setEdition} />
       <div className="category-picker">
         <p>Categories</p>
         {categories.map((category) => (

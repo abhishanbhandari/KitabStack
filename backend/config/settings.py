@@ -10,25 +10,18 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
-from pathlib import Path
-from decouple import config
 from datetime import timedelta
+from pathlib import Path
+
+from decouple import Csv, config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-$@&^woz27e71dwyzc67glg-gv9#2!-@9cg@l#f#5s6(&xjak)@'
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
-
+SECRET_KEY = config('SECRET_KEY')
+DEBUG = config('DEBUG', default=False, cast=bool)
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1,[::1]', cast=Csv())
 
 # Application definition
 
@@ -68,6 +61,7 @@ REST_FRAMEWORK = {
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=2),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'CHECK_REVOKE_TOKEN': True,
 }
 
 
@@ -100,8 +94,8 @@ DATABASES = {
         'NAME': config('DB_NAME'),
         'USER': config('DB_USER'),
         'PASSWORD': config('DB_PASSWORD'),
-        'HOST': config('DB_HOST'),
-        'PORT': config('DB_PORT'),
+        'HOST': config('DB_HOST', default='localhost'),
+        'PORT': config('DB_PORT', default='5432'),
     }
 }
 
@@ -146,19 +140,39 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+FRONTEND_ORIGIN = config('FRONTEND_ORIGIN', default='http://localhost:5173').rstrip('/')
+PASSWORD_RESET_TIMEOUT = 60 * 60
+SMTP_HOST = config('SMTP_HOST', default='')
+DEFAULT_FROM_EMAIL = config('MAIL_FROM', default='Kitab Stack <library@localhost>')
+if SMTP_HOST:
+    MAILERS = {'default': {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': SMTP_HOST,
+            'port': config('SMTP_PORT', default=587, cast=int),
+            'username': config('SMTP_USER', default=''),
+            'password': config('SMTP_PASSWORD', default=''),
+            'use_tls': config('SMTP_USE_TLS', default=True, cast=bool),
+            'timeout': 10,
+        },
+    }}
+else:
+    MAILERS = {'default': {
+        'BACKEND': 'books.account.LocalConsoleEmailBackend' if DEBUG
+        else 'django.core.mail.backends.dummy.EmailBackend',
+    }}
+# The existing PDF reader embeds same-origin media in an iframe.
+X_FRAME_OPTIONS = 'SAMEORIGIN'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Swagger Kitab Stack API',
     'DESCRIPTION': 'API for managing books, authors, and categories',
     'VERSION': '1.0.0',
+    'COMPONENT_SPLIT_REQUEST': True,
 }
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://localhost:5174",
-]
+CORS_ALLOWED_ORIGINS = config(
+    'CORS_ALLOWED_ORIGINS',
+    default='http://localhost:5173,http://localhost:5174',
+    cast=Csv(),
+)

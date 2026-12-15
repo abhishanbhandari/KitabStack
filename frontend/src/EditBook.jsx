@@ -1,40 +1,43 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import api from "./api";
+import api, { getAllPages } from "./api";
+import EditionFields, { editionPayload } from "./EditionFields";
 
 function EditBook() {
   const { id } = useParams();
   const [title, setTitle] = useState("");
+  const [edition, setEdition] = useState({ work: "", edition_name: "", source_url: "", cover_credit: "", isbn: "", language: "English", publication_year: "" });
   const [author, setAuthor] = useState("");
   const [coverImage, setCoverImage] = useState(null);
   const [pdfFile, setPdfFile] = useState(null);
+  const [publicDomain, setPublicDomain] = useState(false);
   const [categories, setCategories] = useState([]);
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [error, setError] = useState("");
+  const [loadedId, setLoadedId] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    api
-      .get("/categories/")
-      .then((response) => {
-        setCategories(response.data.results);
-      })
-      .catch((err) => {
-        console.log(err);
-      });
-
-    api
-      .get(`/books/${id}/`)
-      .then((response) => {
-        const book = response.data;
+    let active = true;
+    Promise.all([api.get(`/books/${id}/`), getAllPages("/categories/")])
+      .then(([{ data: book }, availableCategories]) => {
+        if (!active) return;
         setTitle(book.title);
         setAuthor(book.author);
+        setPublicDomain(book.public_domain);
+        setEdition({ work: book.work || "", edition_name: book.edition_name, source_url: book.source_url,
+          cover_credit: book.cover_credit, isbn: book.isbn, language: book.language, publication_year: book.publication_year || "" });
         setSelectedCategories(book.categories);
+        setCategories(availableCategories);
+        setCoverImage(null);
+        setPdfFile(null);
+        setError("");
+        setLoadedId(id);
       })
-      .catch((err) => {
-        console.log(err);
-        setError("Failed to load book.");
+      .catch(() => {
+        if (active) setError("Failed to load the book or its categories.");
       });
+    return () => { active = false; };
   }, [id]);
 
   const toggleCategory = (categoryId) => {
@@ -53,6 +56,8 @@ function EditBook() {
     const formData = new FormData();
     formData.append("title", title);
     formData.append("author", author);
+    formData.append("public_domain", String(publicDomain));
+    Object.entries(editionPayload(edition)).forEach(([key, value]) => formData.append(key, value ?? ""));
     if (coverImage) {
       formData.append("cover_image", coverImage);
     }
@@ -64,15 +69,18 @@ function EditBook() {
     });
 
     try {
-      await api.patch(`/books/${id}/`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const data = coverImage || pdfFile
+        ? formData
+        : { ...editionPayload(edition), title, author, public_domain: publicDomain, categories: selectedCategories };
+      await api.patch(`/books/${id}/`, data);
       navigate(`/books/${id}`);
     } catch (err) {
-      console.log(err.response.data);
-      setError("Failed to update book. Check all fields and try again.");
+      const errors = Object.values(err.response?.data || {}).flat().join(" ");
+      setError(errors || "Failed to update book. Check all fields and try again.");
     }
   };
+
+  if (loadedId !== id) return <p role="status">{error || "Loading book for editing…"}</p>;
 
   return (
     <form onSubmit={handleSubmit}>
@@ -88,12 +96,17 @@ function EditBook() {
         type="text"
         placeholder="Author ID"
         value={author}
-        onChange={(e) => setAuthor(e.target.value)}
+        onChange={(e) => { setAuthor(e.target.value); setEdition({ ...edition, work: "" }); }}
       />
       <label>Cover Image</label>
       <input type="file" onChange={(e) => setCoverImage(e.target.files[0])} />
       <label>PDF File</label>
       <input type="file" onChange={(e) => setPdfFile(e.target.files[0])} />
+      <label>
+        <input type="checkbox" checked={publicDomain} onChange={(event) => setPublicDomain(event.target.checked)} />
+        Public-domain files (available to everyone)
+      </label>
+      <EditionFields author={author} edition={edition} setEdition={setEdition} />
       <div className="category-picker">
         <p>Categories:</p>
         {categories.map((category) => (

@@ -26,6 +26,16 @@ BOOKS = [
     ("The War of the Worlds", "H. G. Wells", ["Fiction", "Sci-Fi"]),
     ("Dracula", "Bram Stoker", ["Fiction", "Mystery"]),
     ("The Jewel of Seven Stars", "Bram Stoker", ["Fiction", "Mystery"]),
+    ("Emma", "Jane Austen", ["Fiction"]),
+    ("The Invisible Man", "H. G. Wells", ["Fiction", "Sci-Fi"]),
+    ("The Wonderful Wizard of Oz", "L. Frank Baum", ["Fiction", "Fantasy"]),
+    ("The Picture of Dorian Gray", "Oscar Wilde", ["Fiction", "Mystery"]),
+    ("The Adventures of Sherlock Holmes", "Arthur Conan Doyle", ["Fiction", "Mystery"]),
+    ("A Tale of Two Cities", "Charles Dickens", ["Fiction"]),
+    ("The Secret Garden", "Frances Hodgson Burnett", ["Fiction", "Fantasy"]),
+    ("Little Women", "Louisa May Alcott", ["Fiction"]),
+    ("The Call of the Wild", "Jack London", ["Fiction"]),
+    ("The Odyssey", "Homer", ["Fiction", "Fantasy"]),
 ]
 
 
@@ -49,7 +59,8 @@ class Command(BaseCommand):
 
         created_books = 0
         for title, author_name, category_names in BOOKS:
-            book, created = Book.objects.get_or_create(title=title, defaults={"author": authors[author_name]})
+            author = authors.get(author_name) or Author.objects.get_or_create(name=author_name)[0]
+            book, created = Book.objects.get_or_create(title=title, defaults={"author": author, "public_domain": True, "description": f"A classic public-domain edition of {title}."})
             if created:
                 book.categories.set([categories[name] for name in category_names])
                 created_books += 1

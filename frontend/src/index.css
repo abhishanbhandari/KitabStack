@@ -1,4 +1,21 @@
-:root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #e5e7eb; background: #0f172a; font-synthesis: none; }
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #242826;
+  background: #fff;
+  font-synthesis: none;
+  --ink: #242826;
+  --quiet: #535a56;
+  --accent: #235d47;
+  --forest: #244b3b;
+  --paper: #fff;
+  --line: #dce1dd;
+  --serif: Georgia, "Times New Roman", serif;
+}
 * { box-sizing: border-box; }
+html { scroll-padding-top: 22px; }
 body { margin: 0; min-width: 320px; }
-button, input, select { font: inherit; }
+a { color: var(--forest); }
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+::selection { background: #d9e9dd; color: #202b29; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

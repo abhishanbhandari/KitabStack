@@ -1,0 +1,6 @@
+A password reset was requested for your Kitab Stack account ({{ user.get_username }}).
+
+Open this link within one hour to choose a new password:
+{{ protocol }}://{{ domain }}/reset-password#uid={{ uid }}&token={{ token }}
+
+If you didn't request this, you can ignore this email.
